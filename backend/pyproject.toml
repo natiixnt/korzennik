@@ -12,7 +12,6 @@ dependencies = [
     "pydantic>=2.0",
     "pydantic-settings",
     "httpx",
-    "selectolax",
     "jellyfish",
     "python-gedcom",
     "python-multipart",
@@ -30,3 +29,11 @@ dev = [
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"

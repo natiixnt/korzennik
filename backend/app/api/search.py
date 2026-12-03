@@ -12,8 +12,9 @@ from sqlalchemy.orm import selectinload
 
 from ..database import get_db
 from ..models import Person, PersonEvent, PersonName, Relationship, SourceMatch, ResearchTask
-from ..schemas.search import MatchOut, SearchRequest, TaskStatusOut
+from ..schemas.search import MatchOut, SearchLinkOut, SearchRequest, TaskStatusOut
 from ..services.search_orchestrator import run_search
+from ..sources.links import build_search_links
 
 router = APIRouter(prefix="/api/search", tags=["search"])
 
@@ -31,6 +32,33 @@ async def trigger_search(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return tasks
+
+
+@router.get("/{person_id}/links", response_model=list[SearchLinkOut])
+async def get_search_links(person_id: str, db: AsyncSession = Depends(get_db)):
+    """Browser links for catalogues this app does not query itself."""
+    stmt = (
+        select(Person)
+        .where(Person.id == person_id)
+        .options(selectinload(Person.names), selectinload(Person.events))
+    )
+    result = await db.execute(stmt)
+    person = result.scalar_one_or_none()
+    if not person:
+        raise HTTPException(status_code=404, detail="Person not found")
+
+    primary = next((n for n in person.names if n.is_primary), person.names[0] if person.names else None)
+    birth = next((e for e in person.events if e.event_type == "birth"), None)
+    links = build_search_links(
+        given_name=primary.given_name if primary else None,
+        surname=primary.surname if primary else None,
+        birth_year=birth.date_year if birth else None,
+        birth_place=birth.place_text if birth else None,
+    )
+    return [
+        SearchLinkOut(id=link.id, label=link.label, url=link.url, group=link.group, note=link.note)
+        for link in links
+    ]
 
 
 @router.get("/{person_id}/status", response_model=list[TaskStatusOut])

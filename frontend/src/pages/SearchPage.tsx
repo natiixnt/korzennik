@@ -17,7 +17,7 @@ export default function SearchPage() {
       {/* Person list */}
       <div className="w-80 border-r border-gray-200 bg-gray-50 overflow-y-auto p-4 space-y-3">
         <h2 className="text-lg font-bold text-[var(--color-primary)] mb-2">
-          Wybierz osobe
+          Wybierz osobę
         </h2>
         {persons?.map((person) => (
           <PersonCard
@@ -29,7 +29,7 @@ export default function SearchPage() {
         ))}
         {persons?.length === 0 && (
           <p className="text-gray-400 text-center py-8">
-            Najpierw dodaj osoby na stronie "Osoby"
+            Najpierw dodaj osoby albo wczytaj przykładową rodzinę na drzewie.
           </p>
         )}
       </div>

@@ -17,6 +17,14 @@ export interface SourceMatch {
   status: string;
 }
 
+export interface SearchLink {
+  id: string;
+  label: string;
+  url: string;
+  group: string;
+  note: string;
+}
+
 export interface TaskStatus {
   id: number;
   source_name: string;

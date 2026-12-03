@@ -24,14 +24,14 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from ..config import settings
 from ..models import Person, PersonEvent, PersonName, Relationship, SourceMatch, ResearchTask
 from ..sources.base import SourceRecord
 from .confidence import PersonData, compute_confidence
 from .search_orchestrator import (
-    SOURCES,
+    LIVE_SOURCES,
     _person_to_data,
     _record_to_candidate,
-    _search_single_source,
 )
 
 logger = logging.getLogger(__name__)
@@ -251,14 +251,19 @@ async def _search_all_sources(
             logger.error("Search failed for %s: %s", source.name, e)
             return []
 
+    discoverable = {
+        name: source
+        for name, source in LIVE_SOURCES.items()
+        if name != "familysearch" or settings.familysearch_app_key
+    }
     fetch_results = await asyncio.gather(
-        *[_fetch(source) for source in SOURCES.values()],
+        *[_fetch(source) for source in discoverable.values()],
         return_exceptions=True,
     )
 
     # Step 2: Score and persist results sequentially
     all_matches: list[SourceMatch] = []
-    for (source_name, source), result in zip(SOURCES.items(), fetch_results):
+    for (source_name, source), result in zip(discoverable.items(), fetch_results):
         if isinstance(result, Exception):
             logger.error("Source %s failed: %s", source_name, result)
             continue
@@ -281,7 +286,7 @@ async def _search_all_sources(
             score, breakdown = compute_confidence(
                 person_data, candidate, source_name
             )
-            if score < 0.2:
+            if score < 0.45:
                 continue
 
             match = SourceMatch(

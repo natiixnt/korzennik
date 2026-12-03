@@ -26,6 +26,14 @@ class MatchOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class SearchLinkOut(BaseModel):
+    id: str
+    label: str
+    url: str
+    group: str
+    note: str
+
+
 class TaskStatusOut(BaseModel):
     id: int
     source_name: str

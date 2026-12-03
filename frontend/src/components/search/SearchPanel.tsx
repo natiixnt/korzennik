@@ -1,4 +1,6 @@
 import { useConfirmMatch, useRejectMatch, useSearchResults, useSearchStatus, useTriggerSearch } from "../../hooks/useSearch";
+import { sourceLabel } from "../../labels";
+import ManualLinks from "./ManualLinks";
 import MatchCard from "./MatchCard";
 
 interface Props {
@@ -16,7 +18,7 @@ export default function SearchPanel({ personId, personName }: Props) {
   if (!personId) {
     return (
       <div className="p-6 text-center text-gray-500">
-        Wybierz osobe z listy, aby wyszukac zapisy
+        Wybierz osobę, aby porównać zapisy i otworzyć wyszukiwarki.
       </div>
     );
   }
@@ -36,7 +38,7 @@ export default function SearchPanel({ personId, personName }: Props) {
           disabled={isSearching || trigger.isPending}
           className="px-4 py-2 bg-[var(--color-primary)] text-white rounded-md hover:bg-[var(--color-primary-light)] transition-colors disabled:opacity-50"
         >
-          {isSearching ? "Szukanie..." : "Szukaj"}
+          {isSearching ? "Szukanie…" : "Szukaj"}
         </button>
       </div>
 
@@ -56,8 +58,9 @@ export default function SearchPanel({ personId, personName }: Props) {
                   : "bg-gray-100 text-gray-600"
               }`}
             >
-              {task.source_name}: {task.status}
+              {sourceLabel(task.source_name)}: {task.status === "skipped" ? "pominięte" : task.status === "completed" ? "gotowe" : task.status === "failed" ? "błąd" : task.status === "running" ? "w toku" : task.status}
               {task.result_count > 0 && ` (${task.result_count})`}
+              {task.error_message ? `: ${task.error_message}` : ""}
             </div>
           ))}
         </div>
@@ -78,10 +81,18 @@ export default function SearchPanel({ personId, personName }: Props) {
       ) : (
         !isSearching && (
           <p className="text-gray-500 text-center py-4">
-            Brak wynikow. Kliknij "Szukaj" aby rozpoczac wyszukiwanie.
+            Brak wyników powyżej progu. Szukanie sprawdza przykładowy indeks, WikiTree i FamilySearch (gdy jest klucz).
           </p>
         )
       )}
+
+      {trigger.isError && (
+        <p className="text-sm text-red-600">
+          Wyszukiwanie nie wystartowało. Sprawdź, czy backend działa i czy osoba ma nazwisko.
+        </p>
+      )}
+
+      <ManualLinks personId={personId} />
     </div>
   );
 }

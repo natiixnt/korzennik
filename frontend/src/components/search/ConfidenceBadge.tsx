@@ -22,7 +22,7 @@ export default function ConfidenceBadge({ score, breakdown }: Props) {
       </div>
       {breakdown && (
         <div className="absolute z-10 hidden group-hover:block bg-white border border-gray-200 rounded-lg shadow-lg p-3 w-56 top-full left-0 mt-1">
-          <p className="text-xs font-semibold text-gray-600 mb-2">Szczegoly dopasowania:</p>
+          <p className="text-xs font-semibold text-gray-600 mb-2">Szczegóły dopasowania:</p>
           {Object.entries(breakdown)
             .filter(([key, value]) => key !== "total" && typeof value === "number")
             .map(([key, value]) => (
@@ -41,10 +41,11 @@ export default function ConfidenceBadge({ score, breakdown }: Props) {
 
 const LABEL_MAP: Record<string, string> = {
   surname: "Nazwisko",
-  given_name: "Imie",
+  given_name: "Imię",
   birth_year: "Rok urodzenia",
   birth_place: "Miejsce urodzenia",
-  father_name: "Imie ojca",
-  mother_name: "Imie matki",
-  source_reliability: "Wiarygodnosc zrodla",
+  father_name: "Imię ojca",
+  mother_name: "Imię matki",
+  source_reliability: "Wiarygodność źródła",
+  coverage: "Kompletność danych",
 };

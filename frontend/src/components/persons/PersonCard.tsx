@@ -14,7 +14,7 @@ export default function PersonCard({ person, onSelect, onSearch, selected }: Pro
 
   const displayName = primaryName
     ? `${primaryName.given_name ?? ""} ${primaryName.surname ?? ""}`.trim()
-    : "Nieznane imie";
+    : "Nieznane imię";
 
   const dates = [birth?.date_text, death?.date_text].filter(Boolean).join(" - ");
   const places = [birth?.place_text, death?.place_text].filter(Boolean);
@@ -52,7 +52,7 @@ export default function PersonCard({ person, onSelect, onSearch, selected }: Pro
           ))}
           <span
             className={`inline-block mt-1 text-xs px-2 py-0.5 rounded-full ${
-              person.origin === "user_entered"
+              person.origin === "user_entered" || person.origin === "demo"
                 ? "bg-green-100 text-green-700"
                 : person.origin === "confirmed_match"
                 ? "bg-blue-100 text-blue-700"
@@ -61,8 +61,10 @@ export default function PersonCard({ person, onSelect, onSearch, selected }: Pro
           >
             {person.origin === "user_entered"
               ? "Wprowadzony"
+              : person.origin === "demo"
+              ? "Przykład"
               : person.origin === "confirmed_match"
-              ? "Ze zrodla"
+              ? "Ze źródła"
               : person.origin}
           </span>
         </div>

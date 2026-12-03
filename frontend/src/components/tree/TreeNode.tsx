@@ -17,7 +17,7 @@ export default function TreeNodeComponent({ data }: NodeProps<TreeNodeData>) {
   const death = formatDate(data.deathday);
   const dates = [birth, death].filter(Boolean).join(" - ");
 
-  const isUserEntered = data.origin === "user_entered";
+  const isUserEntered = data.origin === "user_entered" || data.origin === "demo";
   const isAutoDiscovered = data.origin === "auto_discovered";
 
   const borderColor = isUserEntered
@@ -70,7 +70,7 @@ export default function TreeNodeComponent({ data }: NodeProps<TreeNodeData>) {
                 : "bg-blue-100 text-blue-700"
             }`}
           >
-            {isAutoDiscovered ? "Odkryty" : "Ze zrodla"}
+            {isAutoDiscovered ? "Odkryty" : "Ze źródła"}
           </span>
         )}
       </div>

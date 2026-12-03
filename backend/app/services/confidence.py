@@ -1,70 +1,54 @@
-"""Confidence scoring engine for genealogical record matching.
+"""Confidence scoring for genealogical record matching.
 
-Computes a weighted score (0.0-1.0) across multiple factors to determine
-how likely a source record matches a known person.
-
-Features:
-- Polish name matching (gender variants, Latin church forms, phonetics)
-- Historical place name equivalences (Breslau=Wroclaw, Lemberg=Lwow)
-- Enhanced date parsing (approximate, ranges, Polish/Latin formats)
-- Record-type-aware scoring (birth record > census > grave)
+Missing facts are omitted and the score is scaled by how much of the
+identity was actually compared. A shared surname and given name with no
+dates is a lead, not a confirmed match. A conflicting surname cannot be
+rescued by a shared year and place.
 """
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 
 from ..matching.date_parser import ParsedDate, parse_date, score_dates
 from ..matching.engine import match_given_names, match_surnames
 from ..matching.places import places_match
 
-# Weights for each scoring factor (must sum to 1.0)
+# Identity weights. They do not have to sum to 1; coverage divides by the sum.
 WEIGHTS = {
-    "surname": 0.25,
-    "given_name": 0.20,
-    "birth_year": 0.15,
-    "birth_place": 0.15,
-    "father_name": 0.10,
-    "mother_name": 0.10,
-    "source_reliability": 0.05,
+    "surname": 0.30,
+    "given_name": 0.22,
+    "birth_year": 0.18,
+    "birth_place": 0.14,
+    "father_name": 0.08,
+    "mother_name": 0.08,
 }
 
-# Base source reliability scores
+IDENTITY_WEIGHT_SUM = sum(WEIGHTS.values())
+
 SOURCE_RELIABILITY = {
     "familysearch": 1.0,
+    "wikitree": 0.8,
+    "sample": 0.5,
     "geneteka": 0.9,
     "metryki": 0.9,
     "poznan_project": 0.9,
     "jri_poland": 0.9,
     "szukajwarchiwach": 0.85,
-    "ancestry": 0.85,
-    "yad_vashem": 0.85,
-    "myheritage": 0.8,
-    "findagrave": 0.8,
-    "ellisisland": 0.8,
-    "castle_garden": 0.8,
-    "wikitree": 0.8,
-    "geneanet": 0.75,
-    "billiongraves": 0.75,
-    "matricula": 0.85,
 }
 
-# Record type reliability multipliers
-# Applied on top of source reliability to reflect how authoritative
-# the specific record type is for the data it contains
 RECORD_TYPE_MULTIPLIER = {
-    "birth": 1.0,       # Birth certificate: authoritative for name, parents, birth date
-    "marriage": 0.95,    # Marriage record: names both sets of parents
-    "death": 0.90,       # Death record: authoritative for death info, less for birth
-    "baptism": 0.95,     # Church baptism: similar to birth record
-    "census": 0.75,      # Census: good for name/place, approximate dates
-    "grave": 0.70,       # Headstone: dates may be inaccurate
-    "immigration": 0.80, # Manifest: names often misspelled by clerks
+    "birth": 1.0,
+    "marriage": 0.95,
+    "death": 0.90,
+    "baptism": 0.95,
+    "census": 0.75,
+    "grave": 0.70,
+    "immigration": 0.80,
     "emigration": 0.80,
     "military": 0.80,
-    "tree": 0.60,        # User-contributed tree: unverified
-    "index": 0.85,       # Index entry (like Geneteka): professionally indexed
+    "tree": 0.60,
+    "index": 0.85,
 }
 
 
@@ -81,7 +65,11 @@ class PersonData:
     death_place: str | None = None
     father_given_name: str | None = None
     mother_given_name: str | None = None
-    record_type: str | None = None  # birth, death, marriage, census, grave, etc.
+    record_type: str | None = None
+
+
+def _has_date(person: PersonData) -> bool:
+    return bool(person.birth_year or person.birth_date_text)
 
 
 def compute_confidence(
@@ -89,61 +77,81 @@ def compute_confidence(
     candidate: PersonData,
     source_name: str,
 ) -> tuple[float, dict]:
-    """Compute confidence score and breakdown for a candidate match.
+    """Compute a 0..1 score and a breakdown.
 
-    Returns (total_score, breakdown_dict).
+    A factor is compared only when both sides have it, except the two names:
+    a record that drops the surname or the given name is penalised, because
+    those are the fields a useful hit has to carry.
     """
-    breakdown = {}
+    breakdown: dict = {}
+    compared: list[tuple[float, float]] = []
 
-    # Surname
+    def add(key: str, score: float, active: bool) -> None:
+        if not active:
+            breakdown[key] = None
+            return
+        breakdown[key] = round(score, 3)
+        compared.append((score, WEIGHTS[key]))
+
     surname_score = match_surnames(known.surname or "", candidate.surname or "")
-    breakdown["surname"] = round(surname_score, 3)
+    add("surname", surname_score, bool(known.surname or candidate.surname))
 
-    # Given name
     given_score = match_given_names(known.given_name or "", candidate.given_name or "")
-    breakdown["given_name"] = round(given_score, 3)
+    add("given_name", given_score, bool(known.given_name or candidate.given_name))
 
-    # Birth year - use enhanced date parser
-    date_a = parse_date(known.birth_date_text) if known.birth_date_text else ParsedDate(year=known.birth_year)
-    date_b = parse_date(candidate.birth_date_text) if candidate.birth_date_text else ParsedDate(year=candidate.birth_year)
-    year_score = score_dates(date_a, date_b)
-    breakdown["birth_year"] = round(year_score, 3)
+    if _has_date(known) and _has_date(candidate):
+        date_a = parse_date(known.birth_date_text) if known.birth_date_text else ParsedDate(year=known.birth_year)
+        date_b = parse_date(candidate.birth_date_text) if candidate.birth_date_text else ParsedDate(year=candidate.birth_year)
+        add("birth_year", score_dates(date_a, date_b), True)
+    else:
+        breakdown["birth_year"] = None
 
-    # Birth place - use historical place name matching
-    place_score = places_match(known.birth_place or "", candidate.birth_place or "")
-    breakdown["birth_place"] = round(place_score, 3)
+    if known.birth_place and candidate.birth_place:
+        add("birth_place", places_match(known.birth_place, candidate.birth_place), True)
+    else:
+        breakdown["birth_place"] = None
 
-    # Father's given name
-    father_score = match_given_names(
-        known.father_given_name or "", candidate.father_given_name or ""
-    )
-    breakdown["father_name"] = round(father_score, 3)
+    if known.father_given_name and candidate.father_given_name:
+        add(
+            "father_name",
+            match_given_names(known.father_given_name, candidate.father_given_name),
+            True,
+        )
+    else:
+        breakdown["father_name"] = None
 
-    # Mother's given name
-    mother_score = match_given_names(
-        known.mother_given_name or "", candidate.mother_given_name or ""
-    )
-    breakdown["mother_name"] = round(mother_score, 3)
+    if known.mother_given_name and candidate.mother_given_name:
+        add(
+            "mother_name",
+            match_given_names(known.mother_given_name, candidate.mother_given_name),
+            True,
+        )
+    else:
+        breakdown["mother_name"] = None
 
-    # Source reliability (base * record type multiplier)
     base_reliability = SOURCE_RELIABILITY.get(source_name, 0.7)
-    record_multiplier = RECORD_TYPE_MULTIPLIER.get(
-        candidate.record_type or "", 0.85
-    )
+    record_multiplier = RECORD_TYPE_MULTIPLIER.get(candidate.record_type or "", 0.85)
     reliability = base_reliability * record_multiplier
     breakdown["source_reliability"] = round(reliability, 3)
     breakdown["record_type"] = candidate.record_type or "unknown"
 
-    # Weighted total
-    total = (
-        WEIGHTS["surname"] * surname_score
-        + WEIGHTS["given_name"] * given_score
-        + WEIGHTS["birth_year"] * year_score
-        + WEIGHTS["birth_place"] * place_score
-        + WEIGHTS["father_name"] * father_score
-        + WEIGHTS["mother_name"] * mother_score
-        + WEIGHTS["source_reliability"] * reliability
-    )
+    if not compared:
+        breakdown["total"] = 0.0
+        breakdown["coverage"] = 0.0
+        return 0.0, breakdown
 
+    weight_sum = sum(weight for _, weight in compared)
+    identity = sum(score * weight for score, weight in compared) / weight_sum
+    coverage = weight_sum / IDENTITY_WEIGHT_SUM
+    # Full evidence keeps the identity score. Thin evidence is pulled down so
+    # a bare name match stays under the auto-confirm threshold.
+    total = identity * (0.35 + 0.65 * coverage)
+
+    # A different surname is a different person, even when the year and parish agree.
+    if known.surname and candidate.surname and surname_score < 0.5:
+        total = min(total, 0.34)
+
+    total = max(0.0, min(1.0, total))
+    breakdown["coverage"] = round(coverage, 3)
     breakdown["total"] = round(total, 3)
     return total, breakdown

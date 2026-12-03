@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef } from "react";
+import { seedDemo } from "../api/demo";
 import { useTree } from "../hooks/useTree";
 import FamilyTree from "../components/tree/FamilyTree";
 import PersonForm from "../components/persons/PersonForm";
@@ -23,6 +24,8 @@ export default function TreePage() {
   const deletePerson = useDeletePerson();
   const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
   const [sidePanel, setSidePanel] = useState<SidePanel>(null);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
 
   // Context menu state
   const [ctxMenu, setCtxMenu] = useState<{
@@ -58,7 +61,7 @@ export default function TreePage() {
       y,
       items: [
         {
-          label: "Dodaj nowa osobe",
+          label: "Dodaj nową osobę",
           onClick: () => {
             setLinkAfterCreate(null);
             setSidePanel("add");
@@ -66,7 +69,7 @@ export default function TreePage() {
         },
         { label: "", onClick: () => {}, divider: true },
         {
-          label: "Szukaj przodkow automatycznie",
+          label: "Szukaj przodków w WikiTree",
           onClick: () => setSidePanel("discovery"),
         },
       ],
@@ -108,7 +111,7 @@ export default function TreePage() {
             },
           },
           {
-            label: "Dodaj malzonka/malzonke",
+            label: "Dodaj małżonka lub małżonkę",
             onClick: () => {
               setLinkAfterCreate({ targetPersonId: personId, relType: "spouse" });
               setSidePanel("add");
@@ -116,10 +119,10 @@ export default function TreePage() {
           },
           { label: "", onClick: () => {}, divider: true },
           {
-            label: "Usun osobe",
+            label: "Usuń osobę",
             danger: true,
             onClick: () => {
-              if (confirm(`Na pewno usunac ${name}?`)) {
+              if (confirm(`Na pewno usunąć ${name}?`)) {
                 deletePerson.mutate(personId);
                 if (selectedPersonRef.current === personId) {
                   setSidePanel(null);
@@ -137,13 +140,13 @@ export default function TreePage() {
   // Right-click on edge: show delete option
   const handleEdgeRightClick = useCallback(
     (sourceId: string, targetId: string, relType: string, x: number, y: number) => {
-      const label = relType === "spouse" ? "malzenstwo" : "relacje rodzic-dziecko";
+      const label = relType === "spouse" ? "małżeństwo" : "relację rodzic-dziecko";
       setCtxMenu({
         x,
         y,
         items: [
           {
-            label: `Usun ${label}`,
+            label: `Usuń ${label}`,
             danger: true,
             onClick: async () => {
               if (!allRels) return;
@@ -166,6 +169,7 @@ export default function TreePage() {
                 qc.invalidateQueries({ queryKey: ["relationships"] });
               } catch (e) {
                 console.error("Failed to delete relationship:", e);
+                alert("Nie udało się usunąć połączenia.");
               }
             },
           },
@@ -212,6 +216,7 @@ export default function TreePage() {
         }
       } catch (e) {
         console.error("Failed to create relationship:", e);
+        alert("Osoba została zapisana, ale nie udało się dodać relacji.");
       }
       setLinkAfterCreate(null);
     }
@@ -223,14 +228,14 @@ export default function TreePage() {
   const isEmpty = !treeData || treeData.length === 0;
 
   const panelTitle = (() => {
-    if (sidePanel === "discovery") return "Odkrywanie przodkow";
+    if (sidePanel === "discovery") return "Odkrywanie przodków";
     if (sidePanel === "detail") {
       const n = selectedPersonData?.names[0];
       return n ? `${n.given_name ?? ""} ${n.surname ?? ""}`.trim() : "Profil";
     }
     if (sidePanel === "add" && linkAfterCreate) {
       const role = linkAfterCreate.relType;
-      return role === "parent" ? "Dodaj rodzica" : role === "child" ? "Dodaj dziecko" : "Dodaj malzonka/malzonke";
+      return role === "parent" ? "Dodaj rodzica" : role === "child" ? "Dodaj dziecko" : "Dodaj małżonka lub małżonkę";
     }
     return "Nowa osoba";
   })();
@@ -243,11 +248,27 @@ export default function TreePage() {
           <div className="flex items-center justify-center h-full text-gray-400">
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 border-2 border-gray-300 border-t-[var(--color-primary)] rounded-full animate-spin" />
-              Ladowanie drzewa...
+              Ładowanie drzewa…
             </div>
           </div>
         ) : isEmpty ? (
-          <EmptyCanvas onAdd={() => setSidePanel("add")} />
+          <EmptyCanvas
+            onAdd={() => setSidePanel("add")}
+            demoLoading={demoLoading}
+            demoError={demoError}
+            onLoadDemo={async () => {
+              setDemoLoading(true);
+              setDemoError(null);
+              try {
+                await seedDemo();
+                await qc.invalidateQueries();
+              } catch {
+                setDemoError("Nie udało się wczytać przykładu. Uruchom backend na porcie 8000.");
+              } finally {
+                setDemoLoading(false);
+              }
+            }}
+          />
         ) : (
           <FamilyTree
             treeData={treeData ?? []}
@@ -262,14 +283,14 @@ export default function TreePage() {
         {!isEmpty && (
           <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-white/90 backdrop-blur-sm rounded-xl shadow-lg border border-gray-200 px-2 py-1.5">
             <ToolbarButton
-              label="Szukaj przodkow"
+              label="Szukaj przodków"
               active={sidePanel === "discovery"}
               onClick={() => setSidePanel(sidePanel === "discovery" ? null : "discovery")}
               primary
             />
             <div className="w-px h-6 bg-gray-200" />
             <ToolbarButton
-              label="+ Dodaj osobe"
+              label="+ Dodaj osobę"
               active={sidePanel === "add" && !linkAfterCreate}
               onClick={() => {
                 setLinkAfterCreate(null);
@@ -278,7 +299,7 @@ export default function TreePage() {
             />
             <div className="w-px h-6 bg-gray-200" />
             <span className="text-xs text-gray-400 px-2">
-              {treeData?.length ?? 0} osob
+              {treeData?.length ?? 0} osób
             </span>
           </div>
         )}
