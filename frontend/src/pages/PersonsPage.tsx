@@ -24,26 +24,30 @@ export default function PersonsPage() {
   const handleLink = async (targetId: string) => {
     if (!linkMode) return;
 
-    if (linkMode.role === "father" || linkMode.role === "mother") {
-      await createRelationship({
-        person1_id: targetId,
-        person2_id: linkMode.personId,
-        rel_type: "parent_child",
-      });
-    } else if (linkMode.role === "child") {
-      await createRelationship({
-        person1_id: linkMode.personId,
-        person2_id: targetId,
-        rel_type: "parent_child",
-      });
-    } else if (linkMode.role === "spouse") {
-      await createRelationship({
-        person1_id: linkMode.personId,
-        person2_id: targetId,
-        rel_type: "spouse",
-      });
+    try {
+      if (linkMode.role === "father" || linkMode.role === "mother") {
+        await createRelationship({
+          person1_id: targetId,
+          person2_id: linkMode.personId,
+          rel_type: "parent_child",
+        });
+      } else if (linkMode.role === "child") {
+        await createRelationship({
+          person1_id: linkMode.personId,
+          person2_id: targetId,
+          rel_type: "parent_child",
+        });
+      } else if (linkMode.role === "spouse") {
+        await createRelationship({
+          person1_id: linkMode.personId,
+          person2_id: targetId,
+          rel_type: "spouse",
+        });
+      }
+      setLinkMode(null);
+    } catch {
+      alert("Nie udało się zapisać relacji.");
     }
-    setLinkMode(null);
   };
 
   return (
@@ -64,7 +68,7 @@ export default function PersonsPage() {
           <PersonForm onCreated={() => setShowForm(false)} />
         )}
 
-        {isLoading && <p className="text-gray-400">Ladowanie...</p>}
+        {isLoading && <p className="text-gray-400">Ładowanie...</p>}
 
         {persons?.map((person) => (
           <PersonCard
@@ -78,7 +82,7 @@ export default function PersonsPage() {
 
         {persons?.length === 0 && !showForm && (
           <p className="text-gray-400 text-center py-8">
-            Brak osob. Dodaj pierwsza osobe!
+            Brak osób. Dodaj pierwszą osobę albo wczytaj przykład na drzewie.
           </p>
         )}
       </div>
@@ -93,7 +97,7 @@ export default function PersonsPage() {
                 {selectedPerson.names[0]?.surname}
               </h2>
               <p className="text-gray-500">
-                {selectedPerson.gender === "M" ? "Mezczyzna" : selectedPerson.gender === "F" ? "Kobieta" : "Nieznana plec"}
+                {selectedPerson.gender === "M" ? "Mężczyzna" : selectedPerson.gender === "F" ? "Kobieta" : "Nieznana płeć"}
               </p>
             </div>
 
@@ -119,10 +123,10 @@ export default function PersonsPage() {
                   {role === "father"
                     ? "ojca"
                     : role === "mother"
-                    ? "matke"
+                    ? "matkę"
                     : role === "child"
                     ? "dziecko"
-                    : "malzonka"}
+                    : "małżonka"}
                 </button>
               ))}
             </div>
@@ -130,15 +134,15 @@ export default function PersonsPage() {
             {linkMode && (
               <div className="bg-yellow-50 p-4 rounded border border-yellow-200">
                 <p className="text-sm mb-2">
-                  Wybierz osobe z listy po lewej, ktora jest{" "}
+                  Wybierz osobę z listy po lewej, która jest{" "}
                   {linkMode.role === "father"
                     ? "ojcem"
                     : linkMode.role === "mother"
-                    ? "matka"
+                    ? "matką"
                     : linkMode.role === "child"
                     ? "dzieckiem"
-                    : "malzonkiem"}
-                  , lub dodaj nowa:
+                    : "małżonkiem"}
+                  , albo dodaj nową:
                 </p>
                 <div className="flex gap-2">
                   {persons
@@ -172,7 +176,7 @@ export default function PersonsPage() {
 
         {!selectedPerson && !searchingId && (
           <div className="flex items-center justify-center h-full text-gray-400">
-            Wybierz osobe z listy po lewej
+            Wybierz osobę z listy po lewej
           </div>
         )}
       </div>

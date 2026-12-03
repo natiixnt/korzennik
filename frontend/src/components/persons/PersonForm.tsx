@@ -16,6 +16,7 @@ export default function PersonForm({ onCreated }: Props) {
   const [deathPlace, setDeathPlace] = useState("");
 
   const create = useCreatePerson();
+  const [error, setError] = useState<string | null>(null);
 
   const extractYear = (dateStr: string): number | null => {
     if (!dateStr) return null;
@@ -57,8 +58,14 @@ export default function PersonForm({ onCreated }: Props) {
       });
     }
 
-    const person = await create.mutateAsync(data);
-    onCreated?.(person.id);
+    setError(null);
+    try {
+      const person = await create.mutateAsync(data);
+      onCreated?.(person.id);
+    } catch {
+      setError("Nie udało się zapisać osoby. Sprawdź, czy backend działa.");
+      return;
+    }
 
     setGivenName("");
     setSurname("");
@@ -76,7 +83,7 @@ export default function PersonForm({ onCreated }: Props) {
     <form onSubmit={handleSubmit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">Imie</label>
+          <label className="block text-xs font-medium text-gray-500 mb-1">Imię</label>
           <input
             type="text"
             value={givenName}
@@ -99,14 +106,14 @@ export default function PersonForm({ onCreated }: Props) {
       </div>
 
       <div>
-        <label className="block text-xs font-medium text-gray-500 mb-1">Plec</label>
+          <label className="block text-xs font-medium text-gray-500 mb-1">Płeć</label>
         <select
           value={gender}
           onChange={(e) => setGender(e.target.value)}
           className={inputClass}
         >
           <option value="">Nieznana</option>
-          <option value="M">Mezczyzna</option>
+          <option value="M">Mężczyzna</option>
           <option value="F">Kobieta</option>
         </select>
       </div>
@@ -120,7 +127,7 @@ export default function PersonForm({ onCreated }: Props) {
             onChange={(e) => setBirthDate(e.target.value)}
             className={inputClass}
           />
-          <p className="text-[10px] text-gray-400 mt-0.5">Lub wpisz sam rok, np. 1885</p>
+          <p className="text-[10px] text-gray-400 mt-0.5">Do porównania wystarczy sam rok.</p>
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">Miejsce urodzenia</label>
@@ -136,7 +143,7 @@ export default function PersonForm({ onCreated }: Props) {
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">Data smierci</label>
+          <label className="block text-xs font-medium text-gray-500 mb-1">Data śmierci</label>
           <input
             type="date"
             value={deathDate}
@@ -145,7 +152,7 @@ export default function PersonForm({ onCreated }: Props) {
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">Miejsce smierci</label>
+          <label className="block text-xs font-medium text-gray-500 mb-1">Miejsce śmierci</label>
           <input
             type="text"
             value={deathPlace}
@@ -162,6 +169,7 @@ export default function PersonForm({ onCreated }: Props) {
       >
         {create.isPending ? "Dodawanie..." : "Dodaj do drzewa"}
       </button>
+      {error && <p className="text-sm text-red-600">{error}</p>}
     </form>
   );
 }

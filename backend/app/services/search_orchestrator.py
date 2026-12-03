@@ -12,50 +12,32 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ..models import Person, PersonEvent, PersonName, SourceMatch, ResearchTask
+from ..config import settings
 from ..sources.base import GenealogySource, SourceRecord
 from ..sources.familysearch import FamilySearchSource
-from ..sources.geneteka import GenetekaSource
-from ..sources.findagrave import FindAGraveSource
-from ..sources.billiongraves import BillionGravesSource
-from ..sources.szukaj import SzukajWArchiwachSource
-from ..sources.ellisisland import EllisIslandSource
-from ..sources.myheritage import MyHeritageSource
-from ..sources.ancestry import AncestrySource
+from ..sources.sample_index import SampleIndexSource
 from ..sources.wikitree import WikiTreeSource
-from ..sources.poznan_project import PoznanProjectSource
-from ..sources.metryki import MetrykiSource
-from ..sources.jri_poland import JRIPolandSource
-from ..sources.geneanet import GeneanetSource
-from ..sources.yad_vashem import YadVashemSource
-from ..sources.castle_garden import CastleGardenSource
 from .confidence import PersonData, compute_confidence
 
 logger = logging.getLogger(__name__)
 
-# All available source instances (15 sources)
+# Interactive search. `sample` is a local fictional index for the matcher demo.
+# Other catalogues are browser links (see sources.links), not HTTP scrapers.
 SOURCES: dict[str, GenealogySource] = {
-    # API-based sources
     "familysearch": FamilySearchSource(),
     "wikitree": WikiTreeSource(),
-    # Polish vital records
-    "geneteka": GenetekaSource(),
-    "metryki": MetrykiSource(),
-    "poznan_project": PoznanProjectSource(),
-    "szukajwarchiwach": SzukajWArchiwachSource(),
-    # Jewish records
-    "jri_poland": JRIPolandSource(),
-    "yad_vashem": YadVashemSource(),
-    # Cemetery / grave records
-    "findagrave": FindAGraveSource(),
-    "billiongraves": BillionGravesSource(),
-    # Immigration records
-    "ellisisland": EllisIslandSource(),
-    "castle_garden": CastleGardenSource(),
-    # Global family tree platforms
-    "geneanet": GeneanetSource(),
-    "myheritage": MyHeritageSource(),
-    "ancestry": AncestrySource(),
+    "sample": SampleIndexSource(),
 }
+
+# Auto-discovery must not confirm fictional sample rows or hammer rate-limited APIs
+# with a recursive crawl of a made-up index.
+LIVE_SOURCES: dict[str, GenealogySource] = {
+    name: source for name, source in SOURCES.items() if name != "sample"
+}
+
+# Below this, a hit is too thin to show. Name-only matches land near 0.65;
+# conflicting surnames are capped near 0.34.
+MIN_MATCH_SCORE = 0.45
 
 
 def _person_to_data(person: Person) -> PersonData:
@@ -134,8 +116,7 @@ async def _search_single_source(
                 person_data, candidate, source.name
             )
 
-            # Only keep matches above a minimum threshold
-            if score < 0.2:
+            if score < MIN_MATCH_SCORE:
                 continue
 
             match = SourceMatch(
@@ -198,13 +179,24 @@ async def run_search(
     if not person_data.surname:
         raise ValueError("Person must have a surname to search")
 
-    # Determine which sources to search
     sources_to_search = source_names or list(SOURCES.keys())
     sources_to_search = [s for s in sources_to_search if s in SOURCES]
 
-    # Create research tasks
     tasks = []
+    runnable: list[ResearchTask] = []
     for source_name in sources_to_search:
+        if source_name == "familysearch" and not settings.familysearch_app_key:
+            task = ResearchTask(
+                person_id=person_id,
+                source_name=source_name,
+                status="skipped",
+                error_message="Brak klucza FamilySearch. Ustaw KORZENNIK_FAMILYSEARCH_APP_KEY.",
+                completed_at=datetime.utcnow(),
+                result_count=0,
+            )
+            session.add(task)
+            tasks.append(task)
+            continue
         task = ResearchTask(
             person_id=person_id,
             source_name=source_name,
@@ -212,21 +204,22 @@ async def run_search(
         )
         session.add(task)
         tasks.append(task)
+        runnable.append(task)
     await session.flush()
 
-    # Fan out searches concurrently
-    await asyncio.gather(
-        *[
-            _search_single_source(
-                SOURCES[task.source_name],
-                person_data,
-                task,
-                session,
-                person_id,
-            )
-            for task in tasks
-        ]
-    )
+    if runnable:
+        await asyncio.gather(
+            *[
+                _search_single_source(
+                    SOURCES[task.source_name],
+                    person_data,
+                    task,
+                    session,
+                    person_id,
+                )
+                for task in runnable
+            ]
+        )
 
     await session.commit()
     return tasks

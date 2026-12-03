@@ -33,10 +33,10 @@ export default function DiscoveryPanel() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-bold text-[var(--color-primary)]">
-            Automatyczne odkrywanie przodkow
+            Odkrywanie przodków
           </h2>
           <p className="text-sm text-gray-500 mt-1">
-            Przeszukuje wszystkie zrodla, waliduje krzyzowo i buduje drzewo automatycznie
+            Pyta WikiTree i FamilySearch. Nie pobiera stron, których regulamin zabrania automatyzacji.
           </p>
         </div>
       </div>
@@ -45,9 +45,9 @@ export default function DiscoveryPanel() {
       {!isRunning && (
         <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
           <p className="text-sm text-gray-600">
-            System przeszuka {persons?.length ?? 0} osob we wszystkich 8 zrodlach,
-            automatycznie potwierdzi wyniki o pewnosci &gt;75%,
-            odkryje nowych przodkow i przeszuka rekurencyjnie do 10 pokolen wstecz.
+            Przejrzy {persons?.length ?? 0} {persons?.length === 1 ? "osobę" : "osób"} w WikiTree
+            i w FamilySearch, jeśli jest klucz API.
+            Dopasowanie od 75% może samo dodać rodzica. Przykładowy indeks jest pomijany, żeby nie wciągać fikcyjnych osób.
           </p>
           <div className="flex gap-2">
             <button
@@ -55,7 +55,7 @@ export default function DiscoveryPanel() {
               disabled={start.isPending || !persons?.length}
               className="px-6 py-2 bg-[var(--color-primary)] text-white rounded-lg hover:bg-[var(--color-primary-light)] transition-colors disabled:opacity-50 font-medium"
             >
-              {start.isPending ? "Uruchamianie..." : "Szukaj przodkow"}
+              {start.isPending ? "Uruchamianie..." : "Szukaj przodków"}
             </button>
           </div>
         </div>
@@ -81,11 +81,11 @@ export default function DiscoveryPanel() {
               {p.status === "running"
                 ? "W trakcie..."
                 : p.status === "completed"
-                ? "Zakonczone"
+                ? "Zakończone"
                 : p.status === "stopped"
                 ? "Zatrzymane"
                 : p.status === "failed"
-                ? "Blad"
+                ? "Błąd"
                 : p.status}
             </span>
             {isRunning && (
@@ -116,10 +116,10 @@ export default function DiscoveryPanel() {
             <StatCard label="Znalezione" value={p.matches_found} />
             <StatCard label="Potwierdzone" value={p.auto_confirmed} highlight="green" />
             <StatCard label="Odkryte osoby" value={p.new_persons_created} highlight="blue" />
-            <StatCard label="Walidacja krzyzowa" value={p.cross_validated} />
+            <StatCard label="Walidacja krzyżowa" value={p.cross_validated} />
             <StatCard label="Wzbogacone" value={p.persons_enriched} />
             <StatCard label="Pokolenie" value={p.current_depth} />
-            <StatCard label="Bledy" value={p.errors.length} highlight={p.errors.length > 0 ? "red" : undefined} />
+            <StatCard label="Błędy" value={p.errors.length} highlight={p.errors.length > 0 ? "red" : undefined} />
           </div>
 
           {/* Log */}
@@ -153,7 +153,7 @@ export default function DiscoveryPanel() {
           {/* Errors */}
           {p.errors.length > 0 && (
             <div className="bg-red-50 rounded p-3">
-              <h4 className="text-sm font-medium text-red-700 mb-1">Bledy:</h4>
+              <h4 className="text-sm font-medium text-red-700 mb-1">Błędy:</h4>
               {p.errors.map((err, i) => (
                 <p key={i} className="text-xs text-red-600">{err}</p>
               ))}

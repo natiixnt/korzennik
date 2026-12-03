@@ -26,7 +26,7 @@ class FamilySearchSource:
 
     def __init__(self):
         self._token: str | None = None
-        self._client = httpx.AsyncClient(timeout=30.0)
+        self._client = httpx.AsyncClient(timeout=12.0)
 
     async def _ensure_token(self):
         """Get an unauthenticated session token."""

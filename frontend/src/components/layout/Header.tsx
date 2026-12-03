@@ -12,8 +12,9 @@ export default function Header() {
   return (
     <header className="bg-[var(--color-primary)] text-white">
       <div className="px-4 py-2 flex items-center justify-between">
-        <Link to="/" className="text-lg font-bold tracking-wide">
-          Korzennik
+        <Link to="/" className="leading-tight">
+          <span className="block text-lg font-bold tracking-wide">Korzennik</span>
+          <span className="block text-[11px] text-white/70">Polskie drzewo genealogiczne</span>
         </Link>
         <nav className="flex gap-0.5">
           {links.map((link) => (

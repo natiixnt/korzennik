@@ -1,4 +1,5 @@
 import type { SourceMatch } from "../../types/search";
+import { sourceLabel } from "../../labels";
 import ConfidenceBadge from "./ConfidenceBadge";
 
 interface Props {
@@ -21,7 +22,7 @@ export default function MatchCard({ match, onConfirm, onReject }: Props) {
               breakdown={match.confidence_breakdown}
             />
             <span className="text-xs px-2 py-0.5 bg-gray-100 rounded-full text-gray-600">
-              {match.source_name}
+              {sourceLabel(match.source_name)}
             </span>
           </div>
 
@@ -34,19 +35,19 @@ export default function MatchCard({ match, onConfirm, onReject }: Props) {
             )}
             {match.birth_place && (
               <div>
-                <span className="text-gray-500">Miejsce ur.:</span>{" "}
+                <span className="text-gray-500">Miejsce urodzenia:</span>{" "}
                 {match.birth_place}
               </div>
             )}
             {match.death_date && (
               <div>
-                <span className="text-gray-500">Smierc:</span>{" "}
+                <span className="text-gray-500">Śmierć:</span>{" "}
                 {match.death_date}
               </div>
             )}
             {match.death_place && (
               <div>
-                <span className="text-gray-500">Miejsce sm.:</span>{" "}
+                <span className="text-gray-500">Miejsce śmierci:</span>{" "}
                 {match.death_place}
               </div>
             )}
@@ -71,11 +72,17 @@ export default function MatchCard({ match, onConfirm, onReject }: Props) {
               rel="noopener noreferrer"
               className="inline-block mt-2 text-sm text-blue-600 hover:underline"
             >
-              Zobacz w zrodle
+              Zobacz w źródle
             </a>
           )}
         </div>
       </div>
+
+      {match.source_name === "sample" && (
+        <p className="mt-2 text-xs text-amber-700 bg-amber-50 rounded px-2 py-1">
+          Fikcyjny wpis z przykładowego indeksu, do pokazania dopasowania nazwisk. To nie jest odpis z księgi.
+        </p>
+      )}
 
       {match.status === "pending" && (
         <div className="mt-3 flex gap-2">
@@ -83,13 +90,13 @@ export default function MatchCard({ match, onConfirm, onReject }: Props) {
             onClick={() => onConfirm(match.id)}
             className="px-4 py-1.5 bg-green-600 text-white text-sm rounded hover:bg-green-700 transition-colors"
           >
-            Potwierdz
+            Potwierdź
           </button>
           <button
             onClick={() => onReject(match.id)}
             className="px-4 py-1.5 bg-red-100 text-red-700 text-sm rounded hover:bg-red-200 transition-colors"
           >
-            Odrzuc
+            Odrzuć
           </button>
         </div>
       )}

@@ -1,5 +1,5 @@
 import api from "./client";
-import type { SourceMatch, TaskStatus } from "../types/search";
+import type { SearchLink, SourceMatch, TaskStatus } from "../types/search";
 
 export async function triggerSearch(
   personId: string,
@@ -15,6 +15,11 @@ export async function fetchSearchStatus(
   personId: string
 ): Promise<TaskStatus[]> {
   const { data } = await api.get<TaskStatus[]>(`/search/${personId}/status`);
+  return data;
+}
+
+export async function fetchSearchLinks(personId: string): Promise<SearchLink[]> {
+  const { data } = await api.get<SearchLink[]>(`/search/${personId}/links`);
   return data;
 }
 

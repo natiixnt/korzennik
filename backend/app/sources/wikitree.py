@@ -22,7 +22,7 @@ class WikiTreeSource:
 
     def __init__(self):
         self._client = httpx.AsyncClient(
-            timeout=30.0,
+            timeout=12.0,
             headers={"Content-Type": "application/x-www-form-urlencoded"},
         )
 
@@ -44,8 +44,9 @@ class WikiTreeSource:
         # WikiTree uses POST with form data
         data = {
             "action": "searchPerson",
+            "appId": "Korzennik",
             "LastName": surname,
-            "limit": "50",
+            "limit": "20",
             "start": "0",
             "fields": "Id,Name,FirstName,LastNameAtBirth,LastNameCurrent,"
                       "BirthDate,BirthDateDecade,BirthLocation,"
@@ -148,10 +149,12 @@ class WikiTreeSource:
         wt_id = record_id.replace("wt-", "")
         data = {
             "action": "getProfile",
+            "appId": "Korzennik",
             "key": wt_id,
+            # Bio is omitted on purpose: WikiTree asks external apps not to display biographies.
             "fields": "Id,Name,FirstName,MiddleName,LastNameAtBirth,LastNameCurrent,"
                       "BirthDate,BirthLocation,DeathDate,DeathLocation,"
-                      "Father,Mother,Spouses,Children,Gender,Bio",
+                      "Father,Mother,Gender",
         }
 
         try:

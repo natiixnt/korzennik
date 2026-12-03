@@ -33,18 +33,45 @@ def strip_diacritics(text: str) -> str:
     result = text.lower()
     for char, replacement in POLISH_DIACRITICS.items():
         result = result.replace(char, replacement)
-    # Fallback for any remaining diacritics
-    return unidecode(result)
+    # Decompose anything left (combining marks) before the unidecode fallback.
+    decomposed = unicodedata.normalize("NFD", result)
+    decomposed = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return unidecode(decomposed)
 
 
 def normalize_name(name: str) -> str:
-    """Normalize a name for comparison: lowercase, strip diacritics, collapse whitespace."""
+    """Normalize a name for comparison.
+
+    Lowercase, strip diacritics, keep hyphenated double surnames as separate
+    parts, and collapse whitespace. Punctuation other than hyphens is removed
+    so "Kowalska-Nowak" does not collapse into a single token.
+    """
     if not name:
         return ""
     result = strip_diacritics(name.strip())
-    result = re.sub(r"[^a-z\s]", "", result)
-    result = re.sub(r"\s+", " ", result).strip()
+    result = result.replace("'", "").replace("`", "")
+    result = re.sub(r"[^a-z\s\-]", "", result)
+    result = re.sub(r"\s*-\s*", "-", result)
+    result = re.sub(r"-{2,}", "-", result)
+    result = re.sub(r"\s+", " ", result).strip(" -")
     return result
+
+
+def name_parts(name: str) -> list[str]:
+    """Split a normalized or raw name into comparable parts.
+
+    Hyphenated surnames yield one part per piece. Given names yield one
+    part per word. Empty input yields an empty list.
+    """
+    normalized = normalize_name(name)
+    if not normalized:
+        return []
+    parts: list[str] = []
+    for chunk in normalized.split():
+        for piece in chunk.split("-"):
+            if piece:
+                parts.append(piece)
+    return parts
 
 
 def normalize_place(place: str) -> str:
@@ -52,7 +79,6 @@ def normalize_place(place: str) -> str:
     if not place:
         return ""
     result = strip_diacritics(place.strip())
-    # Remove common suffixes/prefixes
     result = re.sub(r"\b(pow|gm|woj|par|diec)\b\.?", "", result)
     result = re.sub(r"[^a-z\s,]", "", result)
     result = re.sub(r"\s+", " ", result).strip()

@@ -4,6 +4,7 @@ import { useTriggerSearch, useSearchResults, useConfirmMatch, useRejectMatch } f
 import { fetchRelationships } from "../../api/relationships";
 import { useQuery } from "@tanstack/react-query";
 import MatchCard from "../search/MatchCard";
+import ManualLinks from "../search/ManualLinks";
 
 interface Props {
   person: Person;
@@ -85,15 +86,16 @@ export default function PersonDetail({ person, allPersons }: Props) {
         <div className="flex-1">
           <h3 className="text-lg font-bold text-gray-900">{displayName}</h3>
           <p className="text-sm text-gray-500">
-            {person.gender === "M" ? "Mezczyzna" : person.gender === "F" ? "Kobieta" : "Plec nieznana"}
+            {person.gender === "M" ? "Mężczyzna" : person.gender === "F" ? "Kobieta" : "Płeć nieznana"}
             {" / "}
             <span className={`${
-              person.origin === "user_entered" ? "text-green-600" :
+              person.origin === "user_entered" || person.origin === "demo" ? "text-green-600" :
               person.origin === "auto_discovered" ? "text-amber-600" : "text-blue-600"
             }`}>
-              {person.origin === "user_entered" ? "Wprowadzony recznie" :
+              {person.origin === "user_entered" ? "Wprowadzony ręcznie" :
+               person.origin === "demo" ? "Przykładowa rodzina" :
                person.origin === "auto_discovered" ? "Odkryty automatycznie" :
-               person.origin === "confirmed_match" ? "Potwierdzony ze zrodla" : person.origin}
+               person.origin === "confirmed_match" ? "Potwierdzony ze źródła" : person.origin}
             </span>
           </p>
         </div>
@@ -191,7 +193,7 @@ export default function PersonDetail({ person, allPersons }: Props) {
               </div>
             )}
             {parents.length === 0 && spouses.length === 0 && children.length === 0 && (
-              <p className="text-sm text-gray-400 italic">Brak polaczen rodzinnych</p>
+              <p className="text-sm text-gray-400 italic">Brak połączeń rodzinnych</p>
             )}
           </Section>
 
@@ -212,14 +214,21 @@ export default function PersonDetail({ person, allPersons }: Props) {
             disabled={trigger.isPending}
             className="w-full py-2 bg-[var(--color-primary)] text-white rounded-lg hover:bg-[var(--color-primary-light)] transition-colors disabled:opacity-50 text-sm font-medium"
           >
-            {trigger.isPending ? "Szukanie..." : "Szukaj w 15 zrodlach"}
+            {trigger.isPending ? "Szukanie..." : "Szukaj w indeksie i API"}
           </button>
+          <p className="text-xs text-gray-500">
+            Automatycznie: przykładowy indeks, WikiTree i FamilySearch. Reszta jest poniżej, jako link.
+          </p>
 
-          {resultsLoading && <p className="text-sm text-gray-400 text-center">Ladowanie wynikow...</p>}
+          {trigger.isError && (
+            <p className="text-sm text-red-600">Nie udało się uruchomić wyszukiwania.</p>
+          )}
+
+          {resultsLoading && <p className="text-sm text-gray-400 text-center">Ładowanie wyników...</p>}
 
           {results && results.length > 0 ? (
             <div className="space-y-2">
-              <p className="text-xs text-gray-500">{results.length} wynikow</p>
+              <p className="text-xs text-gray-500">{results.length} wyników</p>
               {results.map((match) => (
                 <MatchCard
                   key={match.id}
@@ -232,10 +241,11 @@ export default function PersonDetail({ person, allPersons }: Props) {
           ) : (
             !resultsLoading && !trigger.isPending && (
               <p className="text-sm text-gray-400 text-center py-6">
-                Kliknij "Szukaj" aby przeszukac bazy danych
+                Kliknij „Szukaj”, aby porównać osobę z przykładowym indeksem, WikiTree i FamilySearch.
               </p>
             )
           )}
+          <ManualLinks personId={person.id} />
         </div>
       )}
     </div>

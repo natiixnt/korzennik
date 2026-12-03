@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import discovery, gedcom, persons, relationships, search, tree
+from .api import demo, discovery, gedcom, persons, relationships, search, tree
 from .database import init_db
 
 
@@ -36,6 +36,7 @@ app.include_router(search.router)
 app.include_router(tree.router)
 app.include_router(gedcom.router)
 app.include_router(discovery.router)
+app.include_router(demo.router)
 
 
 @app.get("/api/health")
